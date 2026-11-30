@@ -140,6 +140,10 @@ the source catalog, source URLs, signed credentials, or private local source
 paths. The receipt binds what was retrieved; it does not independently certify
 the provider's scientific claims or data-access rights.
 
+For the two frozen CSD collections and local licence handling, see
+:doc:`csd_access`. The modified collection uses CCDC account access; the
+unmodified collection uses the user's local licensed API.
+
 Historical SI and CSD downloads
 -------------------------------
 

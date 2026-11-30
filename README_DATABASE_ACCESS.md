@@ -3,8 +3,8 @@
 CoRE-MOF-Tools contains the API and examples. The separate **CoRE-MOF-COD**
 database repository contains release documentation, schemas and versioned data
 catalogues. Full metadata and the COD/SI CIF archives are prepared for a
-Zenodo deposit, not this Python source tree. All CSD CIFs stay out
-of GitHub, GitHub Release assets and Zenodo. Modified and unmodified CSD CIFs
+Zenodo deposit, not this Python source tree. CSD CIFs stay out
+of public GitHub, public GitHub Release assets and public Zenodo payloads. Modified and unmodified CSD CIFs
 have been built as separate local packages for review and subsequent CCDC handoff.
 
 ## Publication destinations
@@ -110,7 +110,7 @@ fill after release. A local package is not an uploaded or published collection.
 
 | Current release resource | Link | DOI |
 | --- | --- | --- |
-| CoRE-MOF-COD Zenodo deposit | | |
+| CoRE-MOF-COD Zenodo deposit (author-confirmed draft, all requested files uploaded) | Shared draft; not yet published | 10.5281/zenodo.23256936 |
 | CoRE-MOF-Tools Zenodo software archive | | |
 | Modified CSD collection at CCDC | | |
 | Unmodified CSD collection at CCDC | | |
@@ -169,6 +169,12 @@ dataset = CoREMOFDataset.from_projection(
 
 The contract retains full-release grouping relationships through omitted
 sources. It does not grant source-data redistribution permission.
+
+## Exact CSD collection access
+
+The previous CoRE MOF access model is confirmed by the [2025 deposit](https://zenodo.org/records/15621349): modified CIFs are free with CCDC website login; unmodified CIFs require a valid CSD licence. CCDC handles login and local licence activation directly. CoRE-MOF-Tools never collects the user's licence key or account password.
+
+`CoREMOF.csd_access.import_csd_release` now imports the exact prepared 2026 collections, pinned by archive and per-CIF hashes. Modified imports need no licensed API; unmodified imports check the user's locally activated CSD API. See [the CSD access guide](docs/source/csd_access.rst). The final 2026 collection URLs and CCDC hosting terms are still awaiting confirmation. The legacy refcode exporter is not an exact-release downloader.
 
 ## Download catalogue formats
 
