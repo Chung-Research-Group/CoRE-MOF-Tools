@@ -1,5 +1,5 @@
 Exact CSD collections
-====================
+=========================
 
 The final 2026 CoRE-MOF-COD collection contains 13,001 modified CSD CIFs and
 4,248 unmodified CSD CIFs. These are separate access routes:
@@ -22,7 +22,7 @@ confirmation. The existing downloads page must not be assumed to contain the
 2026 files. The API reports ``collection_url=None`` until that is confirmed.
 
 Obtain and import the frozen files
----------------------------------
+--------------------------------------
 
 CCDC handles website sign-in and download permissions. After downloading the
 authorized ZIP locally, use:
@@ -66,7 +66,7 @@ API availability check is not a transferable entitlement or redistribution
 permission.
 
 Why a refcode export is different
---------------------------------
+-------------------------------------
 
 ``CoREMOF.structure.download_from_CSD`` exports from the user's installed CSD
 version. It already uses local CCDC licence handling and collects no licence
