@@ -185,6 +185,7 @@ which optional scientific components are available.
    installation
    quickstart
    retrieval
+   csd_access
    database_access
    release_exports
    target_supplements

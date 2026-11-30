@@ -140,7 +140,11 @@ class download_from_SI():
             
 def download_from_CSD(refcode, output_folder="./CoREMOF2024DB", *, overwrite=False):
 
-    """download structures from CSD, you need to install [CSD python API](https://downloads.ccdc.cam.ac.uk/documentation/API/installation_notes.html) with licence.
+    """Export a refcode using the user's locally licensed CSD Python API.
+
+    This historical helper exports from the installed CSD version, not the
+    frozen CoRE-MOF-COD release. It accepts no licence key or account password.
+    Use ``CoREMOF.csd_access.import_csd_release`` for exact release CIFs.
 
     Args:
         refcode (str): CSD refcode.
