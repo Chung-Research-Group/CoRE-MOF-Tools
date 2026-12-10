@@ -256,7 +256,7 @@ def export_source_projection(dataset, source_root, contract_path, *, sources,
         snapshots[name] = snapshot
     info = {key: _plain(dataset.dataset_info[key]) for key in (
         "dataset_version", "classification_definitions", "release_status", "definitions", "parent_grouping",
-        "metadata_layout",
+        "metadata_layout", "filename_policy",
     ) if key in dataset.dataset_info}
     info["structure_count"] = len(selected)
     labels = {record.structure_id: classify_checker_row(record.metadata, CHECKER_PRESETS["5checker"])
@@ -350,7 +350,7 @@ def _validate_contract(contract, tables, fields):
     info = contract["dataset_info"]
     _reject_retired_or_reserved_keys(info, "dataset_info")
     _validate_dataset_info(info, len(order))
-    _validate_metadata_identity(tuple(metadata.values()))
+    _validate_metadata_identity(tuple(metadata.values()), info.get("filename_policy", {}))
     _validate_published_labels(tuple(metadata.values()), info)
     files = contract["selected_files"]
     if not isinstance(files, dict) or not set(_CORE_FILES).issubset(files) or set(files).difference(set(_CORE_FILES) | set(CURRENT_FEATURE_TABLES.values())):

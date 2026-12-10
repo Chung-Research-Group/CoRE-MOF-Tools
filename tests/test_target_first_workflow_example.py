@@ -24,13 +24,15 @@ SPEC.loader.exec_module(workflow)
 ENDPOINTS = ("ch4_loading", "h2_loading", "widom_ratio")
 
 
-def _release_and_targets(root):
+def _release_and_targets(root, historical_ids=False):
     release = root / "release"
     release.mkdir()
     _make_release(release)
     metadata, parents, manifest = [], [], []
     for index in range(60):
         sid = "2026[Cu][nan]3[ASR]{}".format(index + 1)
+        if historical_ids:
+            sid = "ASR-{}-UNKN-{:04d}".format(_metadata_rows()[0]["source_database"], index + 1)
         label = "CR" if index < 40 else "NCR" if index < 56 else "AMBIGUOUS" if index < 58 else "UNCHECKED"
         votes = (("PASS",) * 5 if label == "CR" else ("FAIL",) * 5 if label == "NCR"
                  else ("PASS", "FAIL", "PASS", "FAIL", "PASS") if label == "AMBIGUOUS"
@@ -69,6 +71,11 @@ def _release_and_targets(root):
     info_path = release / "dataset_info.json"
     info = json.loads(info_path.read_text())
     info["structure_count"] = len(metadata)
+    if historical_ids:
+        info["filename_policy"] = {
+            "format": "TYPE-SOURCE-(YYYY|UNKN)-NNNN",
+            "registry_schema_version": "structure-name-registry/2.0",
+        }
     info_path.write_text(json.dumps(info), encoding="utf-8")
     _declare_crystalnets_reference_contracts(release)
     ids = [row["structure_id"] for row in metadata]
@@ -116,8 +123,8 @@ class TargetFirstWorkflowExampleTests(unittest.TestCase):
         for value in (None, True, False, "1.0", float("nan"), float("inf"), -float("inf")):
             self.assertIsNotNone(workflow.finite_target_reason(value))
 
-    def check_workflow(self, root, diversity):
-        release, config, ids = _release_and_targets(root)
+    def check_workflow(self, root, diversity, historical_ids=False):
+        release, config, ids = _release_and_targets(root, historical_ids)
         if diversity == "representative":
             _feature_tables(release, ids)
         output = root / "output"
@@ -188,6 +195,29 @@ class TargetFirstWorkflowExampleTests(unittest.TestCase):
     def test_loader_merge_target_first_export_and_receipts(self):
         with tempfile.TemporaryDirectory() as temporary:
             self.check_workflow(Path(temporary), "none")
+
+    def test_declared_historical_ids_survive_cli_and_attachments(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            self.check_workflow(Path(temporary), "none", historical_ids=True)
+
+    def test_legacy_namespace_must_be_declared_and_match_the_source(self):
+        from CoREMOF.dataset import _validate_metadata_identity, ReleaseValidationError
+        row = dict(_metadata_rows()[0], structure_id="ASR-COD-2000-0055",
+                   cif_file="cifs/ASR-COD-2000-0055.cif", source_database="COD",
+                   structure_variant="ASR")
+        policy = {"format": "TYPE-SOURCE-(YYYY|UNKN)-NNNN",
+                  "registry_schema_version": "structure-name-registry/2.0"}
+        _validate_metadata_identity([row], policy)
+        for changed, declaration in [
+            (row, {}), (row, dict(policy, identifier_scheme="core-id/1.0")),
+            (dict(row, source_database="SI"), policy),
+            (dict(row, structure_variant="ION"), policy),
+            (dict(row, structure_id="ASR-COD-2000-0000"), policy),
+            (dict(row, structure_id="ASR-COD-2000-55"), policy),
+        ]:
+            with self.subTest(changed=changed, declaration=declaration):
+                with self.assertRaises(ReleaseValidationError):
+                    _validate_metadata_identity([changed], declaration)
 
     @unittest.skipUnless(EXACT_BENCHMARK_BACKEND, "requires the pinned benchmark extra")
     def test_representative_rt_m2t_workflow_executes(self):

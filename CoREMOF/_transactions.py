@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ctypes
 import errno
-import fcntl
 import os
 from pathlib import Path
 import shutil
@@ -194,6 +193,8 @@ def _rename_directory_noreplace(source: Path, target: Path) -> None:
 
 def _locked_directory_rename_noreplace(source: Path, target: Path) -> None:
     """NFS-compatible no-replace fallback serialized across our writers."""
+
+    import fcntl
 
     lock_path = target.parent / (".{}.publish.lock".format(target.name))
     descriptor = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)

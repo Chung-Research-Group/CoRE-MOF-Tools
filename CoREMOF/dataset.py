@@ -81,6 +81,7 @@ from typing import (
     Union,
 )
 
+from ._file_identity import file_signature
 from ._authority import (
     AuthorityStateError,
     IdentitySealRegistry,
@@ -855,18 +856,6 @@ class _ReleaseFileSnapshot:
     size_bytes: int
 
 
-def _release_stat_signature(
-    value: os.stat_result,
-) -> Tuple[int, int, int, int, int]:
-    return (
-        int(value.st_dev),
-        int(value.st_ino),
-        int(value.st_size),
-        int(getattr(value, "st_mtime_ns", int(value.st_mtime * 1_000_000_000))),
-        int(getattr(value, "st_ctime_ns", int(value.st_ctime * 1_000_000_000))),
-    )
-
-
 def _read_release_snapshot_bytes(handle) -> bytes:
     return handle.read()
 
@@ -887,7 +876,7 @@ def _capture_release_file(
         )
     with path.open("rb") as handle:
         descriptor_before = os.fstat(handle.fileno())
-        if _release_stat_signature(path_before) != _release_stat_signature(
+        if file_signature(path_before) != file_signature(
             descriptor_before
         ):
             raise ReleaseValidationError(
@@ -906,13 +895,15 @@ def _capture_release_file(
         descriptor_after = os.fstat(handle.fileno())
     path_after = path.stat()
     signatures = {
-        _release_stat_signature(path_before),
-        _release_stat_signature(descriptor_before),
-        _release_stat_signature(descriptor_after),
-        _release_stat_signature(path_after),
+        file_signature(path_before),
+        file_signature(descriptor_before),
+        file_signature(descriptor_after),
+        file_signature(path_after),
     }
     if (
         len(signatures) != 1
+        or path_before.st_ctime_ns != path_after.st_ctime_ns
+        or descriptor_before.st_ctime_ns != descriptor_after.st_ctime_ns
         or len(data) != descriptor_after.st_size
         or verification_size != len(data)
         or verification_digest.hexdigest() != snapshot_sha256
@@ -2036,7 +2027,7 @@ class CoREMOFDataset:
             )
 
         _validate_dataset_info(dataset_info, len(metadata_rows))
-        _validate_metadata_identity(metadata_rows)
+        _validate_metadata_identity(metadata_rows, dataset_info.get("filename_policy", {}))
         _validate_parent_methods(parent_methods, dataset_info, parent_fields)
         parent_prefixes = _validate_parent_rows(
             parent_fields, parent_rows, metadata_by_id=metadata_by_id
@@ -2725,20 +2716,33 @@ def _validate_dataset_info(info: Mapping[str, object], row_count: int) -> None:
             )
 
 
-def _validate_metadata_identity(rows: Sequence[Mapping[str, str]]) -> None:
-    """Validate public naming and its denormalized identity fields."""
+def _validate_metadata_identity(rows: Sequence[Mapping[str, str]], policy: Mapping) -> None:
+    """Validate names against the namespace declared by this release."""
+
+    if not isinstance(policy, Mapping):
+        raise ReleaseValidationError("dataset_info.json filename_policy must be an object")
+    legacy = policy.get("format") == "TYPE-SOURCE-(YYYY|UNKN)-NNNN"
+    if legacy and (policy.get("registry_schema_version") != "structure-name-registry/2.0"
+                   or "identifier_scheme" in policy):
+        raise ReleaseValidationError("inconsistent historical filename_policy")
 
     for row_number, row in enumerate(rows, start=2):
         structure_id = row["structure_id"]
-        try:
-            core_id = parse_core_id(structure_id)
-        except ValueError as exc:
-            raise ReleaseValidationError(
-                "metadata.csv:{} has invalid public structure_id {!r}".format(
-                    row_number, structure_id
-                )
-            ) from exc
-        if row["structure_variant"] != core_id.variant:
+        if legacy:
+            match = re.fullmatch(r"(ASR|FSR|ION)-(COD|CSD|SI)-([0-9]{4}|UNKN)-([0-9]{4})", structure_id)
+            if not match or match[4] == "0000":
+                raise ReleaseValidationError("metadata.csv:{} has invalid historical structure_id {!r}".format(row_number, structure_id))
+            variant, source = match[1], match[2]
+            if source != row["source_database"]:
+                raise ReleaseValidationError("{} source_database disagrees with historical ID".format(structure_id))
+        else:
+            try:
+                variant = parse_core_id(structure_id).variant
+            except ValueError as exc:
+                raise ReleaseValidationError(
+                    "metadata.csv:{} has invalid public structure_id {!r}".format(row_number, structure_id)
+                ) from exc
+        if row["structure_variant"] != variant:
             raise ReleaseValidationError(
                 "{} structure_variant {!r} disagrees with its public ID".format(
                     structure_id, row["structure_variant"]

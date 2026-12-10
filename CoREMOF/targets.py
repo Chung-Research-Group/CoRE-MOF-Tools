@@ -27,6 +27,7 @@ from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Uni
 
 from CoREMOF import __version__
 
+from ._file_identity import file_signature
 from ._authority import state_fingerprint
 from .dataset import (
     CoREMOFDataset,
@@ -74,18 +75,6 @@ class _FileSnapshot:
     size_bytes: int
 
 
-def _stat_signature(value: os.stat_result) -> Tuple[int, int, int, int, int]:
-    """Return identity and mutation-sensitive fields for one file stat."""
-
-    return (
-        int(value.st_dev),
-        int(value.st_ino),
-        int(value.st_size),
-        int(getattr(value, "st_mtime_ns", int(value.st_mtime * 1_000_000_000))),
-        int(getattr(value, "st_ctime_ns", int(value.st_ctime * 1_000_000_000))),
-    )
-
-
 def _read_snapshot_bytes(handle) -> bytes:
     """Read one input while keeping the open descriptor available for audit."""
 
@@ -106,7 +95,7 @@ def _capture_file(path: Union[str, Path]) -> _FileSnapshot:
         raise TargetDataError("input is not a regular file: {}".format(path))
     with path.open("rb") as handle:
         descriptor_before = os.fstat(handle.fileno())
-        if _stat_signature(path_before) != _stat_signature(descriptor_before):
+        if file_signature(path_before) != file_signature(descriptor_before):
             raise TargetDataError(
                 "input changed or was replaced while being opened: {}".format(path)
             )
@@ -121,13 +110,15 @@ def _capture_file(path: Union[str, Path]) -> _FileSnapshot:
         descriptor_after = os.fstat(handle.fileno())
     path_after = path.stat()
     signatures = {
-        _stat_signature(path_before),
-        _stat_signature(descriptor_before),
-        _stat_signature(descriptor_after),
-        _stat_signature(path_after),
+        file_signature(path_before),
+        file_signature(descriptor_before),
+        file_signature(descriptor_after),
+        file_signature(path_after),
     }
     if (
         len(signatures) != 1
+        or path_before.st_ctime_ns != path_after.st_ctime_ns
+        or descriptor_before.st_ctime_ns != descriptor_after.st_ctime_ns
         or len(data) != descriptor_after.st_size
         or verification_size != len(data)
         or verification_digest.hexdigest() != snapshot_sha256
