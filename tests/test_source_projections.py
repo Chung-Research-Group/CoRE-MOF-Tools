@@ -20,7 +20,7 @@ from test_benchmarks import EXACT_BENCHMARK_BACKEND
 from test_dataset_labels import _make_release, _metadata_rows, _parent_rows, _write_csv
 
 
-def _fixture(root):
+def _fixture(root, historical_ids=False):
     root.mkdir()
     _make_release(root)
     metadata, parents, manifests = [], [], []
@@ -28,6 +28,8 @@ def _fixture(root):
     for index in range(25):
         source = 'COD' if index < 24 else 'CSD'
         sid = '2026[Cu][nan]3[ASR]{}'.format(index + 1 + (100000 if source == 'CSD' else 0))
+        if historical_ids:
+            sid = 'ASR-{}-2000-{:04d}'.format(source, index + 1)
         label = 'CR' if index < 20 else 'NCR'
         row = dict(_metadata_rows()[0], structure_id=sid, source_database=source,
                    source_id='SOURCE-' + sid, cif_file='cifs/' + sid + '.cif',
@@ -57,6 +59,9 @@ def _fixture(root):
     _write_csv(root / 'manifests/cif_manifest.csv', tuple(manifests[0]), manifests)
     info = json.loads((root / 'dataset_info.json').read_text())
     info['structure_count'] = len(metadata)
+    if historical_ids:
+        info['filename_policy'] = {'format': 'TYPE-SOURCE-(YYYY|UNKN)-NNNN',
+                                   'registry_schema_version': 'structure-name-registry/2.0'}
     (root / 'dataset_info.json').write_text(json.dumps(info))
     return CoREMOFDataset.from_release(root, verify_cif_files=True)
 
@@ -137,6 +142,17 @@ class SourceProjectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ReleaseValidationError, 'source-separated review bundle'):
             CoREMOFDataset.from_release(self.slice)
         self.assertFalse((self.slice / 'dataset_info.json').exists())
+
+    def test_historical_source_projection_round_trip(self):
+        full = _fixture(self.root / 'historical', historical_ids=True)
+        source, contract = self.root / 'old_cod', self.root / 'old_projection.json'
+        _slice(full, source)
+        report = export_source_projection(full, source, contract, sources=('COD',),
+            group_profiles=(('priority_main',),), diversity='none')
+        projected = CoREMOFDataset.from_projection(source, contract,
+            expected_sha256=report['sha256'], verify_cif_files=True)
+        self.assertEqual(set(projected.structure_ids),
+                         {sid for sid in full.structure_ids if sid.startswith('ASR-COD-')})
 
     def test_full_source_general_assignments_and_hidden_bridge_are_exact(self):
         expected = self.full.classify(5).data_split(sources=('COD',), labels=None, diversity='none', random_state=42)

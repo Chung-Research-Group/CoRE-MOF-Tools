@@ -5,6 +5,15 @@ When a benchmark requires complete labels, merge target data and select eligible
 IDs before building cohorts. The grouping graph must still use the complete
 release, including missing-target rows that connect retained structures.
 
+For the September 2026 target-first archive, pass its ``input_view/``
+as the release and its ``targets/targets.json`` as the target configuration.
+The loader uses the registry and filename policy in ``dataset_info.json``
+to validate historical keys such as ``ASR-COD-2000-0055``. Metadata,
+grouping, target joins and exported assignments retain those exact keys.
+For the October release, supply its public-ID metadata directory and
+target table together. A join between releases requires a verified ID/CIF
+crosswalk. Changing the spelling of a key cannot establish that identity.
+
 .. code-block:: python
 
    import math
